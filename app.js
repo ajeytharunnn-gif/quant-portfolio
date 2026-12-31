@@ -29,6 +29,53 @@
     return out;
   };
 
+  // ---------- the exam: one uniform set of tests per strategy
+  const p1 = v => v < 0.001 ? "under 0.1%" : v > 0.999 ? "over 99.9%" : (v * 100).toFixed(1) + "%";
+  const gain = v => (v > 0 ? "+" : "") + (v * 100).toFixed(1) + "% (daily returns added up, not compounded)";
+  const TESTS = {
+    costs: ["Double costs", "Charge about twice the normal costs. Is there still a profit?", v => v === null ? "" : `Result after the extra costs: ${gain(v)}`],
+    later: ["Later period", "Does it keep working in the later years?", v => `Sharpe in the later period: ${v.toFixed(2)}`],
+    edge: ["Better than noise", "Is the average day above zero by more than chance?", v => `Chance of this with no edge: ${p1(v)}`],
+    coin: ["Coin flip", "Let a coin decide the direction. Does the coin do as well?", v => `Coins that did as well: ${p1(v)}`],
+    random: ["Random picks", "Same trades on random days, or random stocks. Do they do as well?", v => `Random versions that did as well: ${p1(v)}`],
+    tries: ["Number of tries", "Test enough versions and one looks great by luck. Does it beat that?", v => `Confidence it beats the luckiest try: ${p1(v)}`],
+    market: ["Not just the market", "Is it more than simply owning the market?", v => `Chance the extra return is luck: ${p1(v)}`],
+    late: ["Late entry", "Enter late, as a real person might. How much profit is left?", v => v < 0 ? "Profit turns into a loss" : `Profit kept: ${Math.round(v * 100)}%`],
+    bestdays: ["Without the 10 best days", "Take away the ten best days. Is it still profitable?", v => `Result without them: ${gain(v)}`],
+    years: ["Most years positive", "How many calendar years made money?", v => `Years with a profit: ${Math.round(v * 100)}%`],
+    range: ["Pessimistic case", "Reshuffle history many times. Is even a bad draw above zero?", v => `Low-end Sharpe: ${v.toFixed(2)}`],
+    settings: ["Sibling settings", "Change the settings a little. Do the siblings also work?", v => `Siblings with a profit: ${Math.round(v * 100)}%`],
+    sides: ["Both directions", "Do buying and selling both earn?", v => `Weaker side: ${gain(v)}`],
+    prices: ["Real prices", "Do its entry prices also exist at a second price source?", v => `Entries that match: ${(v * 100).toFixed(1)}%`],
+    leak: ["No peeking", "Delete the future and run again. Do the past trades stay the same?", v => v === 0 ? "Nothing changed, and a deliberate cheater was caught" : "Past results changed"],
+  };
+  const VERDICTS = {
+    "Still standing": ["standing", "Passed every key test and was not beaten by the number-of-tries test. Not proven."],
+    "Unproven": ["unproven", "Made money, but a key test was weak, not possible, or it could be the luckiest of many tries."],
+    "No edge shown": ["noedge", "Lost money or failed a key test: double costs, later period, noise, or the luck test."],
+  };
+  const passed = s => s.exam.tests.filter(t => t.s === "pass").length;
+  const ran = s => s.exam.tests.filter(t => t.s !== "not run").length;
+  const badge = s => `<span class="verdict vd-${VERDICTS[s.exam.verdict][0]}">${esc(s.exam.verdict)}</span>`;
+  const days = n => n === 1 ? "1 day" : n.toLocaleString("en-US") + " days";
+  function examHtml(s) {
+    const by = Object.fromEntries(s.exam.tests.map(t => [t.k, t])), f = s.exam.facts;
+    const rows = Object.keys(TESTS).filter(k => by[k]).map(k => {
+      const t = by[k], [name, , say] = TESTS[k];
+      const text = t.s === "not run" ? t.w : [t.v === null ? "" : say(t.v), t.w].filter(Boolean).join(". ");
+      return `<li class="t-${t.s.replace(" ", "-")}"><span class="mark">${t.s}</span><b>${name}</b><span>${esc(text)}</span></li>`;
+    }).join("");
+    const facts = [`Longest wait for a new high: ${days(f.wait_days)}`, `Longest run of losing days: ${f.losing_run}`,
+      f.best_year_share === null ? "" : `Best year made ${Math.round(f.best_year_share * 100)}% of the profit`,
+      f.market_sharpe === null ? "" : `Owning the market over the same dates: Sharpe ${f.market_sharpe.toFixed(2)}, this strategy ${f.sharpe.toFixed(2)}`];
+    return `<section class="exam"><h3>${badge(s)} ${passed(s)} of ${ran(s)} tests passed</h3>
+      <p>${VERDICTS[s.exam.verdict][1]}</p><ul class="results">${rows}</ul>
+      <ul class="facts">${facts.filter(Boolean).map(x => `<li>${esc(x)}</li>`).join("")}</ul></section>`;
+  }
+  document.getElementById("test-guide").innerHTML = Object.values(TESTS).map(([n, q]) => `<div><dt>${n}</dt><dd>${q}</dd></div>`).join("");
+  document.getElementById("verdicts").innerHTML = Object.entries(VERDICTS).map(([n, [c, d]]) =>
+    `<div><dt><span class="verdict vd-${c}">${n}</span> <b>${ALL.filter(s => s.exam.verdict === n).length}</b></dt><dd>${d}</dd></div>`).join("");
+
   // ---------- full chart with crosshair tooltip
   function drawChart(box, s) {
     const W = 560, H = 220, m = { l: 54, r: 12, t: 10, b: 24 };
@@ -94,11 +141,11 @@
   function card(s, el, heading) {
     const st = s.stats, final = s.curve.v[s.curve.v.length - 1];
     const kpi = (label, val, cls) => `<div class="kpi"><div class="v ${cls || ""}">${val}</div><div class="l">${label}</div></div>`;
-    const verdict = s.verdict && s.verdict !== "NONE" ? `<span class="chip v-${esc(s.verdict)}">Checks ${esc(s.checks)} · ${esc(s.verdict)}</span>` : "";
+    const lab = s.lab && s.lab !== "NONE" ? `<span class="chip">Earlier lab review: ${esc(s.lab)}, ${esc(s.lab_checks)}</span>` : "";
     el.innerHTML =
       `<${heading} class="detail-h" id="${heading === "h3" ? "" : "d-name"}">${esc(s.name)}</${heading}>
        <div class="chips"><span class="chip">${esc(s.market)}</span><span class="chip">${esc(s.origin)}</span>
-         <span class="chip">${st.start} – ${st.end}</span><span class="chip">Start ${money(s.capital, s.currency)}</span>${verdict}</div>
+         <span class="chip">${st.start} – ${st.end}</span><span class="chip">Start ${money(s.capital, s.currency)}</span>${lab}</div>
        <div class="kpis">
          ${kpi("Total return", pct(st.total_return_pct), st.total_return_pct >= 0 ? "pos" : "neg")}
          ${kpi("CAGR", pct(st.cagr_pct))}
@@ -112,6 +159,8 @@
       lg.innerHTML = `<span><i style="background:var(--series-1)"></i>Strategy</span><span><i style="background:var(--bench)"></i>${esc(s.benchmark)} (CAGR ${pct(st.benchmark_cagr_pct)})</span>`;
       el.appendChild(lg);
     }
+    if (heading === "h2") el.insertAdjacentHTML("beforeend", examHtml(s));
+    else el.insertAdjacentHTML("beforeend", `<button type="button" class="exam-link" data-open="${s.id}">${badge(s)} ${passed(s)} of ${ran(s)} tests passed. See the tests</button>`);
     const yrs = Object.entries(st.yearly);
     const det = document.createElement("details");
     det.innerHTML = `<summary>Yearly returns${st.trades ? " · " + st.trades.toLocaleString() + " trades" : ""}</summary>
@@ -154,13 +203,13 @@
   seg("f-group", "group", ["All"].concat([...new Set(ALL.map(s => s.group))]));
   seg("f-result", "result", ["All", "Profit", "Loss"]);
   select("f-origin", "origin", "Origin", [...new Set(ALL.map(s => s.origin))]);
-  select("f-verdict", "verdict", "Verdict", [...new Set(ALL.map(s => s.verdict).filter(v => v && v !== "NONE"))]);
+  select("f-verdict", "verdict", "Verdict", Object.keys(VERDICTS));
   document.getElementById("f-search").addEventListener("input", e => { state.q = e.target.value.toLowerCase(); render(); });
 
   const key = {
     name: s => s.name.toLowerCase(), group: s => s.group, period: s => s.curve.t[0], ret: s => s.stats.total_return_pct,
     cagr: s => s.stats.cagr_pct, dd: s => s.stats.max_dd_pct, sharpe: s => s.stats.sharpe,
-    trades: s => s.stats.trades, verdict: s => s.verdict || "",
+    trades: s => s.stats.trades, verdict: s => Object.keys(VERDICTS).indexOf(s.exam.verdict), passed: s => passed(s) / ran(s),
   };
   document.querySelectorAll(".list th[data-k]").forEach(th => th.addEventListener("click", () => {
     const k = th.dataset.k;
@@ -174,7 +223,7 @@
       (state.group === "All" || s.group === state.group) &&
       (state.result === "All" || (state.result === "Profit") === (s.stats.total_return_pct > 0)) &&
       (state.origin === "All" || s.origin === state.origin) &&
-      (state.verdict === "All" || s.verdict === state.verdict) &&
+      (state.verdict === "All" || s.exam.verdict === state.verdict) &&
       (!state.q || s.name.toLowerCase().includes(state.q)));
     const f = key[state.sort];
     rows.sort((a, b) => {
@@ -197,7 +246,8 @@
         <td class="neg">${st.max_dd_pct === null ? "—" : st.max_dd_pct.toFixed(1) + "%"}</td>
         <td class="hide-s">${num(st.sharpe)}</td>
         <td class="hide-s">${st.trades ? st.trades.toLocaleString() : "—"}</td>
-        <td class="hide-s">${s.verdict && s.verdict !== "NONE" ? esc(s.verdict) : "—"}</td>
+        <td class="l">${badge(s)}</td>
+        <td class="hide-s">${passed(s)} of ${ran(s)}</td>
         <td>${spark(s)}</td></tr>`;
     }).join("");
   }
@@ -208,6 +258,7 @@
   const open = id => { const s = ALL.find(x => x.id === id); body.innerHTML = ""; dlg.showModal(); card(s, body, "h2"); };
   tbody.addEventListener("click", e => { const tr = e.target.closest("tr"); if (tr) open(+tr.dataset.id); });
   tbody.addEventListener("keydown", e => { if (e.key === "Enter") { const tr = e.target.closest("tr"); if (tr) open(+tr.dataset.id); } });
+  fg.addEventListener("click", e => { const k = e.target.closest("[data-open]"); if (k) open(+k.dataset.open); });
   document.getElementById("d-close").addEventListener("click", () => dlg.close());
   dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
 })();

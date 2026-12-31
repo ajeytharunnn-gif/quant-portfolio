@@ -17,6 +17,30 @@
     <div class="totals" id="totals"></div>
   </header>
 
+  <section class="method" aria-labelledby="how-h">
+    <h2 id="how-h" class="section-h">How every strategy is tested</h2>
+    <p>A good-looking curve is where the check starts. Each strategy sits the same exam, with pass marks written down first.
+      The aim is to break it.</p>
+    <dl class="verdicts" id="verdicts"></dl>
+    <details>
+      <summary>The tests, in plain words</summary>
+      <dl class="tests" id="test-guide"></dl>
+    </details>
+    <details>
+      <summary>What this does not prove</summary>
+      <ul class="limits">
+        <li>Everything here is a backtest. Nothing is a live record, so no strategy is called proven.</li>
+        <li>With this many strategies, some pass a single test by luck. At a 1-in-20 bar, expect about seven.</li>
+        <li>Many entries are versions of one idea. The eight momentum variants are one idea, and most NIFTY options entries share a few.</li>
+        <li>The later period for options was looked at many times while studies were built. For trading robots and arbitrage it was
+          not locked in advance, so the best mark there is "weak".</li>
+        <li>For options, the coin test puts a random sign on each week of results. It does not simulate buying what was sold.</li>
+        <li>Three rules changed after first results: two were made stricter, and one fixed a bug in how fills were scored.</li>
+        <li>"Not run" means the test was not possible with the data on file. It is never counted as a pass.</li>
+      </ul>
+    </details>
+  </section>
+
   <section aria-labelledby="feat-h">
     <h2 id="feat-h" class="section-h">Featured</h2>
     <div class="grid" id="featured"></div>
@@ -28,7 +52,7 @@
       <div class="seg" id="f-group"></div>
       <div class="seg" id="f-result"></div>
       <select id="f-origin" aria-label="Origin"></select>
-      <select id="f-verdict" aria-label="Verdict"></select>
+      <select id="f-verdict" aria-label="Test verdict"></select>
       <input id="f-search" type="search" placeholder="Search name" aria-label="Search by name">
     </div>
     <p class="count" id="count"></p>
@@ -42,7 +66,8 @@
           <th data-k="dd">Max DD</th>
           <th data-k="sharpe" class="hide-s">Sharpe</th>
           <th data-k="trades" class="hide-s">Trades</th>
-          <th data-k="verdict" class="hide-s">Verdict</th>
+          <th data-k="verdict" class="l">Verdict</th>
+          <th data-k="passed" class="hide-s">Tests passed</th>
           <th class="spark-h">Curve</th>
         </tr></thead>
         <tbody></tbody>
