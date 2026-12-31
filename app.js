@@ -69,7 +69,7 @@
       f.best_year_share === null ? "" : `Best year made ${Math.round(f.best_year_share * 100)}% of the profit`,
       f.market_sharpe === null ? "" : `Owning the market over the same dates: Sharpe ${f.market_sharpe.toFixed(2)}, this strategy ${f.sharpe.toFixed(2)}`];
     return `<section class="exam"><h3>${badge(s)} ${passed(s)} of ${ran(s)} tests passed</h3>
-      <p>${VERDICTS[s.exam.verdict][1]}</p><ul class="results">${rows}</ul>
+      <p>${s.exam.capped ? esc(s.exam.capped) + ", and this exam cannot overrule it." : VERDICTS[s.exam.verdict][1]}</p><ul class="results">${rows}</ul>
       <ul class="facts">${facts.filter(Boolean).map(x => `<li>${esc(x)}</li>`).join("")}</ul></section>`;
   }
   document.getElementById("test-guide").innerHTML = Object.values(TESTS).map(([n, q]) => `<div><dt>${n}</dt><dd>${q}</dd></div>`).join("");
